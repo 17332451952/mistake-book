@@ -1,0 +1,49 @@
+<view class="page">
+  <block wx:if="{{total === 0}}">
+    <view class="empty">
+      <view class="empty-ico">🎉</view>
+      <view class="empty-title">今天没有要复习的题</view>
+      <view class="empty-sub">{{nextDue ? '下次复习：' + nextDue : '还没有错题，先录入几道吧'}}</view>
+      <view style="margin-top:36rpx"><button class="btn secondary" bindtap="goAdd">录入新错题</button></view>
+    </view>
+  </block>
+
+  <block wx:elif="{{finished}}">
+    <view class="card center" style="padding:60rpx 36rpx">
+      <view style="font-size:92rpx;line-height:1.2">👍</view>
+      <view class="empty-title" style="margin:16rpx 0">本轮复习完成</view>
+      <view class="muted">做对 {{correct}} 题 · 做错 {{wrong}} 题</view>
+      <view class="btn-row" style="margin-top:28rpx">
+        <button class="btn ghost" bindtap="goHome">回首页</button>
+        <button class="btn secondary" bindtap="goStats">看统计</button>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="review-progress"><view class="review-progress-in" style="width:{{idx * 100 / total}}%"></view></view>
+    <view class="row row-between mb">
+      <text class="small muted">第 {{idx + 1}} / {{total}} 题</text>
+      <view class="row gap-s">
+        <text class="tag tag-subject">{{cur.subject}}</text>
+        <text wx:if="{{cur.knowledge_point}}" class="tag tag-plain">{{cur.knowledge_point}}</text>
+      </view>
+    </view>
+    <view class="review-card">
+      <view wx:if="{{cur.image}}" class="review-img" bindtap="previewImage">
+        <image src="{{cur.image}}" mode="aspectFit"></image>
+      </view>
+      <view wx:if="{{cur.question_text}}" class="review-q pre">{{cur.question_text}}</view>
+      <view wx:if="{{cur.child_answer}}" class="small muted">上次写的：{{cur.child_answer}}</view>
+      <view wx:if="{{showAnswer}}" class="answer-box">
+        <view class="small muted">正确答案</view>
+        <view class="answer-val pre">{{cur.correct_answer || '（未填）'}}</view>
+      </view>
+      <view wx:else class="mt"><button class="btn ghost sm block" bindtap="toggleAnswer">看正确答案</button></view>
+      <view class="review-actions">
+        <button class="btn red" bindtap="answerNo">做错了 ✗</button>
+        <button class="btn green" bindtap="answerYes">做对了 ✓</button>
+      </view>
+    </view>
+  </block>
+</view>
