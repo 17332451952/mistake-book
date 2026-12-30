@@ -291,3 +291,21 @@ img { max-width: 100%; display: block; }
   .paper-q .blank { border-bottom-color: #999; }
   a { color: inherit; }
 }
+
+/* ---------- 录入页字段块（可拖动排序） ---------- */
+.form-hint { margin: 0 6px 10px; }
+.form-block {
+  position: relative; background: #fff; border-radius: var(--radius); padding: 12px 16px 14px;
+  margin-bottom: 12px; box-shadow: 0 1px 2px rgba(31, 36, 48, .04), 0 6px 18px rgba(31, 36, 48, .04);
+  border: 2px solid transparent; transition: border-color .12s, box-shadow .12s;
+}
+.form-block.dragging { opacity: .9; border-color: var(--primary); box-shadow: 0 10px 28px rgba(31, 36, 48, .18); }
+.block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.block-label { font-size: 14px; color: var(--muted); font-weight: 600; }
+.drag-handle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 36px; margin: -6px -8px -6px 0; border-radius: 10px;
+  color: #b3ad9d; font-size: 20px; letter-spacing: 1px; line-height: 1;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.drag-handle:active { background: #efebe1; color: var(--primary); }
