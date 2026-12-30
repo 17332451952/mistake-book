@@ -85,28 +85,37 @@ function encPath(r) {
   const branch = info.default_branch || 'main';
 
   // 2. 上传文件（README.md 优先，空仓库首个提交会建立默认分支）
-  let files = listFiles(ROOT);
+  // 可选：--dir=<本地目录> 上传别的目录；--prefix=miniprogram 传到仓库子目录；--skip-pages 不动 Pages
+  const SRC_DIR = arg('dir') ? path.resolve(String(arg('dir'))) : ROOT;
+  const PREFIX = arg('prefix') ? String(arg('prefix')).replace(/^\/+|\/+$/g, '') + '/' : '';
+  let files = listFiles(SRC_DIR);
   files.sort((a, b) => {
     const rank = r => (r === 'README.md' ? 0 : r === 'index.html' ? 1 : 2);
     return rank(a.r) - rank(b.r) || a.r.localeCompare(b.r);
   });
   let added = 0, updated = 0;
   for (const f of files) {
+    const r = PREFIX + f.r;
     const content = fs.readFileSync(f.p).toString('base64');
     let sha = null;
     try {
-      const cur = await api('GET', '/repos/' + owner + '/' + REPO + '/contents/' + encPath(f.r) + '?ref=' + encodeURIComponent(branch));
+      const cur = await api('GET', '/repos/' + owner + '/' + REPO + '/contents/' + encPath(r) + '?ref=' + encodeURIComponent(branch));
       sha = cur.sha;
     } catch (e) {
       if (e.status !== 404) throw e;
     }
-    const body = { message: (sha ? 'update ' : 'add ') + f.r, content };
+    const body = { message: (sha ? 'update ' : 'add ') + r, content };
     if (sha) body.sha = sha;
-    await api('PUT', '/repos/' + owner + '/' + REPO + '/contents/' + encPath(f.r), body);
+    await api('PUT', '/repos/' + owner + '/' + REPO + '/contents/' + encPath(r), body);
     if (sha) updated++; else added++;
-    console.log((sha ? 'update ' : 'add    ') + ' ' + f.r);
+    console.log((sha ? 'update ' : 'add    ') + ' ' + r);
   }
   console.log('files: +' + added + ' ~' + updated);
+
+  if (arg('skip-pages')) {
+    console.log('skip-pages: done, repo = ' + owner + '/' + REPO);
+    return;
+  }
 
   // 3. 开启 GitHub Pages（branch / root）
   let pages = null;
