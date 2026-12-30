@@ -1,0 +1,66 @@
+<view class="page">
+  <view wx:if="{{!hasName}}" class="card card-tight row row-between" bindtap="goChild">
+    <text>✏️ 还没填孩子姓名，点这里设置</text>
+    <text class="muted">修改 ›</text>
+  </view>
+
+  <view class="hero {{dueCount > 0 ? '' : 'done'}}">
+    <view class="hero-label">{{name}}的今日复习</view>
+    <block wx:if="{{dueCount > 0}}">
+      <view class="hero-big">{{dueCount}} <text class="hero-unit">题待复习</text></view>
+      <view class="hero-sub">做对两次就算掌握，做错明天再来</view>
+      <button class="btn block" bindtap="goReview">开始复习</button>
+    </block>
+    <block wx:else>
+      <view class="hero-big hero-big-s">今天复习完成 ✓</view>
+      <view class="hero-sub">{{nextDue ? '下次复习：' + nextDue : (total ? '现在没有排期的错题了' : '拍下今天作业里的错题吧')}}</view>
+      <button class="btn block" bindtap="goAdd">＋ 录入新错题</button>
+    </block>
+  </view>
+
+  <view class="quick">
+    <view class="quick-item" bindtap="goAdd">
+      <text class="quick-ico">📷</text>
+      <text>拍照录入</text>
+    </view>
+    <view class="quick-item" bindtap="goPaper">
+      <text class="quick-ico">🖨️</text>
+      <text>导出错题卷</text>
+    </view>
+    <view class="quick-item" bindtap="goList">
+      <text class="quick-ico">📚</text>
+      <text>全部错题</text>
+    </view>
+  </view>
+
+  <block wx:if="{{total > 0}}">
+    <view class="card">
+      <view class="row row-between">
+        <view>
+          <view class="muted small">已掌握</view>
+          <view style="font-size:44rpx;font-weight:700">{{mastered}} / {{total}} 题</view>
+        </view>
+        <view style="font-size:52rpx;font-weight:800;color:#1e9e6a">{{rate}}%</view>
+      </view>
+      <view class="progress"><view class="progress-in" style="width:{{rate}}%"></view></view>
+    </view>
+
+    <view class="section-title">最近录入</view>
+    <view wx:for="{{recent}}" wx:key="id" class="item" bindtap="goDetail" data-id="{{item.id}}">
+      <view class="thumb">
+        <image wx:if="{{item.image}}" class="thumb-img" src="{{item.image}}" mode="aspectFill"></image>
+        <text wx:else>📝</text>
+      </view>
+      <view class="grow">
+        <view class="item-title">{{item.title}}</view>
+        <view class="item-meta">
+          <text class="tag tag-subject">{{item.subject}}</text>
+          <text class="tag tag-{{item.status}}">{{item.statusText}}</text>
+          <text wx:if="{{item.due}}" class="tag tag-due">今天复习</text>
+          <text wx:if="{{item.errorReason}}" class="tag tag-plain">{{item.errorReason}}</text>
+          <text wx:if="{{item.knowledge}}">{{item.knowledge}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>
