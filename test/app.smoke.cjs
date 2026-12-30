@@ -236,6 +236,18 @@ function ok(cond, msg) { assert.ok(cond, msg); n++; console.log('ok - ' + msg); 
   App.render();
   ok(html().includes('乐乐的今日复习'), '首页显示孩子姓名');
 
+  // 快速删除按钮（列表项右侧）
+  global.location.hash = '#/mistakes';
+  App.render();
+  ok((html().match(/class="item-del"/g) || []).length === 3, '列表每项有快速删除按钮');
+  var victimId = db.mistakes.find(function (x) { return x.question_text === '看图说话'; }).id;
+  click({ 'data-action': 'delete-mistake', 'data-id': victimId });
+  ok(db.mistakes.length === 3, '点删除先弹确认（未直接删）');
+  click({ 'data-action': 'confirm-delete', 'data-id': victimId });
+  ok(db.mistakes.length === 2 && !db.mistakes.some(function (x) { return x.id === victimId; }), '确认后快速删除生效');
+  ok((html().match(/class="item-del"/g) || []).length === 2, '删除后列表刷新为 2 项');
+  ok(!html().includes('看图说话'), '已删错题从列表消失');
+
   console.log('\n全部通过：' + n + ' 项');
   process.exit(0);
 })().catch(err => { console.error('FAIL:', err.message); console.error(err.stack); process.exit(1); });
