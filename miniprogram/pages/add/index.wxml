@@ -1,0 +1,87 @@
+<view class="page">
+  <view class="card">
+    <view class="field-label">题目照片 <text class="small muted">（拍完自动压缩，只存手机）</text></view>
+    <block wx:if="{{imagePath}}">
+      <view class="photo-box">
+        <image class="photo" src="{{imagePath}}" mode="aspectFit" bindtap="previewImage"></image>
+        <view class="photo-rm" catchtap="removePhoto">×</view>
+      </view>
+      <view class="mt"><button class="btn ghost sm" bindtap="choosePhoto">换一张照片</button></view>
+    </block>
+    <view wx:else class="photo-picker">
+      <view class="photo-btn" bindtap="takePhoto">
+        <text class="photo-ico">📷</text>
+        <text>拍照</text>
+      </view>
+      <view class="photo-btn" bindtap="pickPhoto">
+        <text class="photo-ico">🖼️</text>
+        <text>从相册选</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="field">
+      <view class="field-label">学科</view>
+      <view class="chips">
+        <view wx:for="{{subjects}}" wx:key="*this" class="chip {{subject === item ? 'on' : ''}}" bindtap="pickSubject" data-v="{{item}}">{{item}}</view>
+      </view>
+    </view>
+    <view class="field">
+      <view class="field-label">题目文字 <text class="small muted">（只放图片也可以不填）</text></view>
+      <textarea class="textarea" placeholder="例如：3 + 5 = ?" value="{{question_text}}" bindinput="onInput" data-field="question_text" maxlength="-1" auto-height></textarea>
+    </view>
+    <view class="field">
+      <view class="field-label">正确答案</view>
+      <textarea class="textarea" placeholder="正确答案" value="{{correct_answer}}" bindinput="onInput" data-field="correct_answer" maxlength="-1" auto-height></textarea>
+    </view>
+    <view class="field" style="margin-bottom:0">
+      <view class="field-label">孩子的答案</view>
+      <textarea class="textarea" placeholder="当时写错/答错的答案" value="{{child_answer}}" bindinput="onInput" data-field="child_answer" maxlength="-1" auto-height></textarea>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="field">
+      <view class="field-label">知识点</view>
+      <input class="input" placeholder="例如：20以内进位加法" value="{{knowledge_point}}" bindinput="onInput" data-field="knowledge_point"></input>
+    </view>
+    <view class="field">
+      <view class="field-label">错因</view>
+      <view class="chips">
+        <view wx:for="{{reasons}}" wx:key="*this" class="chip {{error_reason === item ? 'on' : ''}}" bindtap="pickReason" data-v="{{item}}">{{item}}</view>
+      </view>
+      <view class="mt"><button class="btn ghost xs" bindtap="toggleReasonMgr">＋ 管理错因</button></view>
+    </view>
+    <view class="field" style="margin-bottom:0">
+      <view class="field-label">备注 <text class="small muted">（可不填）</text></view>
+      <input class="input" placeholder="比如：老师说每天练 5 分钟口算" value="{{note}}" bindinput="onInput" data-field="note"></input>
+    </view>
+  </view>
+
+  <view wx:if="{{!id}}" class="btn-row">
+    <button class="btn secondary" bindtap="saveContinue">保存并继续</button>
+    <button class="btn" bindtap="saveOnly">保存</button>
+  </view>
+  <button wx:else class="btn block" bindtap="saveOnly">保存修改</button>
+
+  <!-- 管理错因弹层 -->
+  <view wx:if="{{showReasonMgr}}" class="mask" bindtap="closeReasonMgr">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-title">管理错因</view>
+      <view wx:if="{{reasons.length === 0}}" class="muted small mb">还没有错因，下面添加一个吧。</view>
+      <view class="chips mb">
+        <view wx:for="{{reasons}}" wx:key="*this" class="chip sm" style="padding-right:0">
+          <text>{{item}}</text>
+          <text class="chip-x" catchtap="delReason" data-v="{{item}}">×</text>
+        </view>
+      </view>
+      <view class="row gap">
+        <input class="input grow" placeholder="新错因，如：笔顺错" value="{{newReason}}" bindinput="onNewReason" bindconfirm="addReason" maxlength="12"></input>
+        <button class="btn sm" bindtap="addReason">添加</button>
+      </view>
+      <view class="muted small mt">删除错因不会改已录入的错题；历史题用过的错因仍能在列表筛选里看到。</view>
+      <view class="sheet-cancel" bindtap="closeReasonMgr">关闭</view>
+    </view>
+  </view>
+</view>
