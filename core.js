@@ -12,6 +12,23 @@
   var REASONS = ['粗心', '看错题', '概念不清', '计算错误', '记忆不牢', '不会写字', '方法不会', '其他'];
   var STATUS_LABEL = { new: '新错题', review: '复习中', mastered: '已掌握' };
 
+  // 录入页字段（顺序可拖动调整，存 db.formOrder）
+  var FORM_FIELDS = ['image', 'subject', 'question_text', 'correct_answer', 'child_answer', 'knowledge_point', 'error_reason', 'note'];
+  var FORM_LABELS = {
+    image: '题目照片', subject: '学科', question_text: '题目文字', correct_answer: '正确答案',
+    child_answer: '孩子的答案', knowledge_point: '知识点', error_reason: '错因', note: '备注'
+  };
+  function normalizeFormOrder(list) {
+    var out = [];
+    if (Array.isArray(list)) {
+      list.forEach(function (x) {
+        if (FORM_FIELDS.indexOf(x) >= 0 && out.indexOf(x) < 0) out.push(x);
+      });
+    }
+    FORM_FIELDS.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+    return out;
+  }
+
   // 间隔复习规则（天）
   // 新错题：1 天后；做对：3 → 7 → 14 天；连续做对 MASTER_STREAK 次 → 已掌握；做错：回 1 天后
   var INTERVALS = [3, 7, 14];
@@ -210,6 +227,9 @@
     SUBJECTS: SUBJECTS,
     REASONS: REASONS,
     STATUS_LABEL: STATUS_LABEL,
+    FORM_FIELDS: FORM_FIELDS,
+    FORM_LABELS: FORM_LABELS,
+    normalizeFormOrder: normalizeFormOrder,
     INTERVALS: INTERVALS,
     MASTER_STREAK: MASTER_STREAK,
     toDateStr: toDateStr,
