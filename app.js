@@ -329,14 +329,64 @@
       child_answer: m.child_answer || '', knowledge_point: m.knowledge_point || '', error_reason: m.error_reason || '',
       note: m.note || '', image_id: m.image_id || null, imageData: null, replace: false };
   }
+  function photoEditBar() {
+    return '<div class="photo-edit-bar">'
+      + '<button type="button" class="btn ghost xs" data-action="rotate-photo">⟳ 旋转</button>'
+      + '<button type="button" class="btn ghost xs" data-action="flip-photo">⇄ 左右翻转</button>'
+      + '</div>';
+  }
+  function transformImage(dataUrl, op) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          var c = document.createElement('canvas');
+          var ctx = c.getContext('2d');
+          if (op === 'rotate') {
+            c.width = h; c.height = w;
+            ctx.translate(h, 0);
+            ctx.rotate(Math.PI / 2);
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0);
+          } else {
+            c.width = w; c.height = h;
+            ctx.translate(w, 0);
+            ctx.scale(-1, 1);
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0);
+          }
+          resolve(c.toDataURL('image/jpeg', 0.8));
+        } catch (e) { reject(e); }
+      };
+      img.onerror = function () { reject(new Error('图片读取失败')); };
+      img.src = dataUrl;
+    });
+  }
+  function transformCurrentPhoto(op) {
+    if (!form) return;
+    var doIt = function (dataUrl) {
+      if (!dataUrl) { toast('没有可处理的图片'); return; }
+      transformImage(dataUrl, op).then(function (out) {
+        form.imageData = out;
+        form.replace = false;
+        refreshPhotoArea();
+      }).catch(function () { toast('图片处理失败，再试一次'); });
+    };
+    if (form.imageData) doIt(form.imageData);
+    else if (form.image_id) getImage(form.image_id).then(doIt).catch(function () { toast('图片处理失败'); });
+    else toast('先添加照片');
+  }
   function photoAreaHTML() {
     if (form.imageData) {
       return '<div class="photo-preview"><img src="' + form.imageData + '" alt="题目照片">'
-        + '<button type="button" class="rm" data-action="clear-new-photo" aria-label="去掉新照片">×</button></div>';
+        + '<button type="button" class="rm" data-action="clear-new-photo" aria-label="去掉新照片">×</button></div>' + photoEditBar();
     }
     if (form.image_id && !form.replace) {
       return '<div class="photo-preview"><img data-img="' + esc(form.image_id) + '" alt="题目照片">'
-        + '<button type="button" class="rm" data-action="remove-photo" aria-label="删除照片">×</button></div>'
+        + '<button type="button" class="rm" data-action="remove-photo" aria-label="删除照片">×</button></div>' + photoEditBar()
         + '<div style="margin-top:8px"><button type="button" class="btn ghost sm" data-action="replace-photo">换一张照片</button></div>';
     }
     return '<div class="photo-picker">'
@@ -808,6 +858,8 @@
         var cs = g.querySelectorAll('.chip');
         for (var i = 0; i < cs.length; i++) cs[i].classList.toggle('on', cs[i].getAttribute('data-val') === el.getAttribute('data-val'));
       }
+    } else if (a === 'rotate-photo' || a === 'flip-photo') {
+      transformCurrentPhoto(a === 'rotate-photo' ? 'rotate' : 'flip');
     } else if (a === 'clear-new-photo') {
       form.imageData = null; refreshPhotoArea();
     } else if (a === 'remove-photo') {
