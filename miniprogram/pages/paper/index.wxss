@@ -1,0 +1,13 @@
+.paper-canvas { position: fixed; left: -3000px; top: 0; width: 620px; height: 877px; }
+.paper { background: #fff; border-radius: 20rpx; padding: 36rpx 32rpx; margin-bottom: 24rpx; box-shadow: 0 4rpx 20rpx rgba(31, 36, 48, .08); }
+.paper-head { text-align: center; margin-bottom: 10rpx; }
+.paper-title { font-size: 38rpx; font-weight: 800; letter-spacing: .04em; }
+.paper-meta { font-size: 24rpx; color: #6f7684; margin-top: 4rpx; }
+.paper-line { display: flex; justify-content: space-between; font-size: 24rpx; color: #555; padding: 14rpx 0; border-bottom: 2rpx dashed #ccc; margin-bottom: 20rpx; }
+.paper-q { margin-bottom: 30rpx; }
+.paper-no { font-size: 28rpx; font-weight: 700; margin-bottom: 8rpx; display: flex; align-items: center; gap: 10rpx; }
+.paper-img { width: 100%; border-radius: 8rpx; margin: 6rpx 0; }
+.paper-txt { font-size: 28rpx; }
+.paper-blank { height: 120rpx; border-bottom: 2rpx dashed #bbb; margin-top: 10rpx; }
+.paper-answer-head { text-align: center; font-size: 34rpx; font-weight: 700; margin: 36rpx 0 20rpx; padding-top: 20rpx; border-top: 2rpx solid #ddd; }
+.paper-ans { font-size: 26rpx; margin-bottom: 14rpx; white-space: pre-wrap; word-break: break-all; }
