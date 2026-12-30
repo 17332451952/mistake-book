@@ -326,6 +326,17 @@ img { max-width: 100%; display: block; }
 /* 照片旋转/翻转按钮条 */
 .photo-edit-bar { display: flex; gap: 8px; margin-top: 8px; }
 
+/* 框选裁剪 */
+.crop-stage { position: relative; display: block; border-radius: 12px; overflow: hidden; background: #1f2430; user-select: none; -webkit-user-select: none; }
+.crop-img { display: block; width: 100%; height: auto; pointer-events: none; }
+.crop-box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45); cursor: move; touch-action: none; }
+.crop-handle { position: absolute; width: 24px; height: 24px; background: #d9632a; border: 3px solid #fff; border-radius: 50%; touch-action: none; }
+.crop-handle.tl { left: -12px; top: -12px; }
+.crop-handle.tr { right: -12px; top: -12px; }
+.crop-handle.bl { left: -12px; bottom: -12px; }
+.crop-handle.br { right: -12px; bottom: -12px; }
+.crop-hint { margin: 8px 4px 0; }
+
 </style>
 </head>
 <body>
@@ -611,6 +622,8 @@ img { max-width: 100%; display: block; }
   var syncTimer = null;
   var syncing = false;
   var syncAgain = false;
+  var cropState = null;   // { dataUrl, imgW, imgH, rect:{x,y,w,h} }（图片自然像素坐标）
+  var cropDrag = null;
 
   // ---------- 存储 ----------
   function loadDB() {
@@ -922,6 +935,7 @@ img { max-width: 100%; display: block; }
   }
   function photoEditBar() {
     return '<div class="photo-edit-bar">'
+      + '<button type="button" class="btn ghost xs" data-action="start-crop">✂ 框选区域</button>'
       + '<button type="button" class="btn ghost xs" data-action="rotate-photo">⟳ 旋转</button>'
       + '<button type="button" class="btn ghost xs" data-action="flip-photo">⇄ 左右翻转</button>'
       + '</div>';
@@ -970,7 +984,88 @@ img { max-width: 100%; display: block; }
     else if (form.image_id) getImage(form.image_id).then(doIt).catch(function () { toast('图片处理失败'); });
     else toast('先添加照片');
   }
+  function cropAreaHTML() {
+    var r = cropState.rect;
+    var l = (r.x / cropState.imgW * 100).toFixed(3);
+    var t = (r.y / cropState.imgH * 100).toFixed(3);
+    var w = (r.w / cropState.imgW * 100).toFixed(3);
+    var h = (r.h / cropState.imgH * 100).toFixed(3);
+    return '<div class="crop-wrap">'
+      + '<div class="crop-stage" id="crop-stage">'
+      + '<img class="crop-img" src="' + cropState.dataUrl + '" alt="框选预览">'
+      + '<div class="crop-box" id="crop-box" data-crop="box" style="left:' + l + '%;top:' + t + '%;width:' + w + '%;height:' + h + '%">'
+      + '<span class="crop-handle tl" data-crop="tl"></span>'
+      + '<span class="crop-handle tr" data-crop="tr"></span>'
+      + '<span class="crop-handle bl" data-crop="bl"></span>'
+      + '<span class="crop-handle br" data-crop="br"></span>'
+      + '</div></div>'
+      + '<div class="crop-hint muted small">拖动四角调整框选范围，拖动框内可移动；框外部分会被裁掉</div>'
+      + '<div class="photo-edit-bar">'
+      + '<button type="button" class="btn ghost sm" data-action="cancel-crop">取消</button>'
+      + '<button type="button" class="btn sm" data-action="apply-crop">✓ 应用裁剪</button>'
+      + '</div></div>';
+  }
+  function startCrop() {
+    if (!form) return;
+    var doIt = function (dataUrl) {
+      if (!dataUrl) { toast('先添加照片'); return; }
+      try {
+        var img = new Image();
+        img.onload = function () {
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          cropState = {
+            dataUrl: dataUrl, imgW: w, imgH: h,
+            rect: { x: w * 0.08, y: h * 0.08, w: w * 0.84, h: h * 0.84 }
+          };
+          refreshPhotoArea();
+        };
+        img.onerror = function () { toast('图片读取失败'); };
+        img.src = dataUrl;
+      } catch (e) { /* 无 Image 环境忽略 */ }
+    };
+    if (form.imageData) doIt(form.imageData);
+    else if (form.image_id) getImage(form.image_id).then(doIt).catch(function () { toast('图片读取失败'); });
+    else toast('先添加照片');
+  }
+  function cancelCrop() {
+    cropState = null;
+    cropDrag = null;
+    refreshPhotoArea();
+  }
+  function applyCrop() {
+    if (!cropState) return;
+    var c = cropState;
+    var x = Math.round(c.rect.x), y = Math.round(c.rect.y);
+    var w = Math.round(c.rect.w), h = Math.round(c.rect.h);
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x + w > c.imgW) w = c.imgW - x;
+    if (y + h > c.imgH) h = c.imgH - y;
+    if (w < 20 || h < 20) { toast('框选区域太小，再拉大一点'); return; }
+    try {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, x, y, w, h, 0, 0, w, h);
+          var out = cv.toDataURL('image/jpeg', 0.8);
+          cropState = null;
+          cropDrag = null;
+          if (form) { form.imageData = out; form.replace = false; }
+          refreshPhotoArea();
+          toast('已裁剪到框选区域');
+        } catch (e) { toast('裁剪失败，再试一次'); }
+      };
+      img.onerror = function () { toast('裁剪失败'); };
+      img.src = c.dataUrl;
+    } catch (e) { /* 无 Image 环境忽略 */ }
+  }
   function photoAreaHTML() {
+    if (cropState) return cropAreaHTML();
     if (form.imageData) {
       return '<div class="photo-preview"><img src="' + form.imageData + '" alt="题目照片">'
         + '<button type="button" class="rm" data-action="clear-new-photo" aria-label="去掉新照片">×</button></div>' + photoEditBar();
@@ -1451,6 +1546,12 @@ img { max-width: 100%; display: block; }
       }
     } else if (a === 'rotate-photo' || a === 'flip-photo') {
       transformCurrentPhoto(a === 'rotate-photo' ? 'rotate' : 'flip');
+    } else if (a === 'start-crop') {
+      startCrop();
+    } else if (a === 'apply-crop') {
+      applyCrop();
+    } else if (a === 'cancel-crop') {
+      cancelCrop();
     } else if (a === 'clear-new-photo') {
       form.imageData = null; refreshPhotoArea();
     } else if (a === 'remove-photo') {
@@ -1591,6 +1692,61 @@ img { max-width: 100%; display: block; }
   document.addEventListener('pointerup', endFormDrag);
   document.addEventListener('pointercancel', endFormDrag);
 
+  // ---------- 框选裁剪：拖动四角 / 拖动选区 ----------
+  document.addEventListener('pointerdown', function (e) {
+    if (!cropState) return;
+    var t = e.target;
+    var el = (t && t.closest) ? t.closest('[data-crop]') : null;
+    if (!el) return;
+    var stage = document.getElementById('crop-stage');
+    if (!stage) return;
+    var sr = stage.getBoundingClientRect();
+    if (!sr.width || !sr.height) return;
+    cropDrag = {
+      mode: el.getAttribute('data-crop'),
+      startX: e.clientX, startY: e.clientY,
+      rect: { x: cropState.rect.x, y: cropState.rect.y, w: cropState.rect.w, h: cropState.rect.h },
+      imgW: cropState.imgW, imgH: cropState.imgH,
+      stageW: sr.width, stageH: sr.height
+    };
+    if (e.preventDefault) e.preventDefault();
+    try { if (el.setPointerCapture && e.pointerId != null) el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!cropDrag || !cropState) return;
+    if (e.preventDefault) e.preventDefault();
+    var kx = cropDrag.imgW / cropDrag.stageW, ky = cropDrag.imgH / cropDrag.stageH;
+    var dx = (e.clientX - cropDrag.startX) * kx;
+    var dy = (e.clientY - cropDrag.startY) * ky;
+    var r = cropDrag.rect;
+    var n = { x: r.x, y: r.y, w: r.w, h: r.h };
+    var minW = Math.max(20, cropDrag.imgW * 0.08);
+    var minH = Math.max(20, cropDrag.imgH * 0.08);
+    var mode = cropDrag.mode;
+    if (mode === 'box') {
+      n.x = Math.min(Math.max(0, r.x + dx), Math.max(0, cropDrag.imgW - r.w));
+      n.y = Math.min(Math.max(0, r.y + dy), Math.max(0, cropDrag.imgH - r.h));
+    } else {
+      var left = r.x, right = r.x + r.w, top = r.y, bottom = r.y + r.h;
+      if (mode.indexOf('l') >= 0) left = Math.min(Math.max(0, r.x + dx), right - minW);
+      if (mode.indexOf('r') >= 0) right = Math.max(Math.min(cropDrag.imgW, r.x + r.w + dx), left + minW);
+      if (mode.indexOf('t') >= 0) top = Math.min(Math.max(0, r.y + dy), bottom - minH);
+      if (mode.indexOf('b') >= 0) bottom = Math.max(Math.min(cropDrag.imgH, r.y + r.h + dy), top + minH);
+      n.x = left; n.y = top; n.w = right - left; n.h = bottom - top;
+    }
+    cropState.rect = n;
+    var box = document.getElementById('crop-box');
+    if (box) {
+      box.style.left = (n.x / cropDrag.imgW * 100) + '%';
+      box.style.top = (n.y / cropDrag.imgH * 100) + '%';
+      box.style.width = (n.w / cropDrag.imgW * 100) + '%';
+      box.style.height = (n.h / cropDrag.imgH * 100) + '%';
+    }
+  });
+  function endCropDrag() { cropDrag = null; }
+  document.addEventListener('pointerup', endCropDrag);
+  document.addEventListener('pointercancel', endCropDrag);
+
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target && e.target.id === 'new-reason') {
       e.preventDefault();
@@ -1613,6 +1769,8 @@ img { max-width: 100%; display: block; }
   });
 
   window.addEventListener('hashchange', function () {
+    cropState = null;
+    cropDrag = null;
     window.scrollTo(0, 0);
     closeSheet();
     render();
