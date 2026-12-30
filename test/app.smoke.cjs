@@ -107,6 +107,8 @@ function ok(cond, msg) { assert.ok(cond, msg); n++; console.log('ok - ' + msg); 
   App.render();
   ok(html().includes('data-action="rotate-photo"') && html().includes('data-action="flip-photo"'), '照片预览有旋转/翻转按钮');
   ok(html().includes('data-action="start-crop"'), '照片预览有框选区域按钮');
+  ok(html().includes('data-action="start-paint"'), '照片预览有涂抹答案按钮');
+  click({ 'data-action': 'start-paint' }); // stub 无 Image：不应抛错
   click({ 'data-action': 'start-crop' }); // stub 无 Image：不应抛错
   click({ 'data-action': 'flip-photo' }); // 测试环境无 Image/canvas：会走 catch 弹 toast，不应抛错
   click({ 'data-action': 'save-mistake', 'data-continue': '1' });
