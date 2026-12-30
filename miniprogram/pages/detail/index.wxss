@@ -1,0 +1,14 @@
+.detail-img { border-radius: 24rpx; overflow: hidden; background: #efebe1; margin-bottom: 20rpx; }
+.detail-img image { width: 100%; display: block; }
+.qa-list { display: flex; flex-direction: column; gap: 16rpx; margin-bottom: 22rpx; }
+.qa { background: #fbfaf6; border-radius: 22rpx; padding: 18rpx 22rpx; border: 2rpx solid #e6e1d6; }
+.qa-k { font-size: 24rpx; color: #6f7684; margin-bottom: 4rpx; }
+.qa-v { font-size: 30rpx; }
+.qa-good { border-color: #cfe9dd; background: #e4f5ee; }
+.qa-bad { border-color: #f3d3d3; background: #fbe9e9; }
+.timeline { border-left: 4rpx solid #e6e1d6; margin-left: 12rpx; padding-left: 26rpx; }
+.tl-item { position: relative; padding: 6rpx 0 22rpx; font-size: 28rpx; }
+.tl-dot { position: absolute; left: -36rpx; top: 16rpx; width: 18rpx; height: 18rpx; border-radius: 50%; background: #e6e1d6; }
+.tl-dot.ok { background: #1e9e6a; }
+.tl-dot.no { background: #d64545; }
+.tl-date { font-size: 24rpx; color: #6f7684; }
