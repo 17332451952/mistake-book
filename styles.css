@@ -312,3 +312,14 @@ img { max-width: 100%; display: block; }
 
 /* 照片旋转/翻转按钮条 */
 .photo-edit-bar { display: flex; gap: 8px; margin-top: 8px; }
+
+/* 框选裁剪 */
+.crop-stage { position: relative; display: block; border-radius: 12px; overflow: hidden; background: #1f2430; user-select: none; -webkit-user-select: none; }
+.crop-img { display: block; width: 100%; height: auto; pointer-events: none; }
+.crop-box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45); cursor: move; touch-action: none; }
+.crop-handle { position: absolute; width: 24px; height: 24px; background: #d9632a; border: 3px solid #fff; border-radius: 50%; touch-action: none; }
+.crop-handle.tl { left: -12px; top: -12px; }
+.crop-handle.tr { right: -12px; top: -12px; }
+.crop-handle.bl { left: -12px; bottom: -12px; }
+.crop-handle.br { right: -12px; bottom: -12px; }
+.crop-hint { margin: 8px 4px 0; }
