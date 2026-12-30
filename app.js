@@ -252,14 +252,17 @@
   function itemHTML(m) {
     var due = MB.isDue(m, MB.todayStr());
     var thumb = m.image_id ? '<div class="thumb"><img data-img="' + esc(m.image_id) + '" alt=""></div>' : '<div class="thumb">📝</div>';
-    return '<a class="item" href="#/mistakes/' + encodeURIComponent(m.id) + '">' + thumb
+    return '<div class="item-row">'
+      + '<a class="item" href="#/mistakes/' + encodeURIComponent(m.id) + '">' + thumb
       + '<div class="grow"><div class="title">' + esc(m.question_text || '（图片题）') + '</div>'
       + '<div class="meta"><span class="tag subject">' + esc(m.subject) + '</span>'
       + '<span class="tag st-' + m.status + '">' + (MB.STATUS_LABEL[m.status] || m.status) + '</span>'
       + (due ? '<span class="tag due">今天复习</span>' : '')
       + (m.error_reason ? '<span class="tag plain">' + esc(m.error_reason) + '</span>' : '')
       + (m.knowledge_point ? '<span>' + esc(m.knowledge_point) + '</span>' : '')
-      + '</div></div></a>';
+      + '</div></div></a>'
+      + '<button type="button" class="item-del" data-action="delete-mistake" data-id="' + esc(m.id) + '" aria-label="删除这道错题" title="快速删除">🗑</button>'
+      + '</div>';
   }
   function nextDueDate() {
     var today = MB.todayStr();
