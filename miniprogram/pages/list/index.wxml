@@ -1,0 +1,43 @@
+<view class="page">
+  <view class="row gap mb">
+    <view class="search-box grow">
+      <input class="search-input" placeholder="搜索题目 / 知识点" value="{{filter.kp}}" bindinput="onSearch" confirm-type="search"></input>
+    </view>
+    <view class="btn sm secondary" bindtap="goPaper">出卷</view>
+  </view>
+
+  <view class="chips mb">
+    <view wx:for="{{subjects}}" wx:key="*this" class="chip sm {{filter.subject === item ? 'on' : ''}}" bindtap="pickSubject" data-v="{{item}}">{{item}}</view>
+  </view>
+  <view class="chips mb">
+    <view wx:for="{{statusOptions}}" wx:key="v" class="chip sm {{filter.status === item.v ? 'on green' : ''}}" bindtap="pickStatus" data-v="{{item.v}}">{{item.l}}</view>
+  </view>
+  <view class="chips" style="margin-bottom:24rpx">
+    <view wx:for="{{reasonList}}" wx:key="*this" class="chip sm {{filter.reason === item ? 'on' : ''}}" bindtap="pickReason" data-v="{{item}}">{{item}}</view>
+  </view>
+
+  <view wx:if="{{list.length === 0}}" class="empty">
+    <view class="empty-ico">📭</view>
+    <view>{{hasAny ? '没有符合筛选条件的错题' : '还没有错题，先录入第一道吧'}}</view>
+    <view wx:if="{{!hasAny}}" class="mt"><button class="btn sm" bindtap="goAdd">＋ 录入错题</button></view>
+  </view>
+  <block wx:else>
+    <view class="muted small" style="margin:0 8rpx 14rpx">共 {{count}} 题</view>
+    <view wx:for="{{list}}" wx:key="id" class="item" bindtap="goDetail" data-id="{{item.id}}">
+      <view class="thumb">
+        <image wx:if="{{item.image}}" class="thumb-img" src="{{item.image}}" mode="aspectFill"></image>
+        <text wx:else>📝</text>
+      </view>
+      <view class="grow">
+        <view class="item-title">{{item.title}}</view>
+        <view class="item-meta">
+          <text class="tag tag-subject">{{item.subject}}</text>
+          <text class="tag tag-{{item.status}}">{{item.statusText}}</text>
+          <text wx:if="{{item.due}}" class="tag tag-due">今天复习</text>
+          <text wx:if="{{item.errorReason}}" class="tag tag-plain">{{item.errorReason}}</text>
+          <text wx:if="{{item.knowledge}}">{{item.knowledge}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>
