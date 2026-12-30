@@ -1,0 +1,54 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/list/index",
+    "pages/review/index",
+    "pages/stats/index",
+    "pages/add/index",
+    "pages/detail/index",
+    "pages/paper/index",
+    "pages/child/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#f5f2ea",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "错题本",
+    "backgroundColor": "#f5f2ea",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#6f7684",
+    "selectedColor": "#d9632a",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页",
+        "iconPath": "images/tab-home.png",
+        "selectedIconPath": "images/tab-home-on.png"
+      },
+      {
+        "pagePath": "pages/list/index",
+        "text": "错题",
+        "iconPath": "images/tab-book.png",
+        "selectedIconPath": "images/tab-book-on.png"
+      },
+      {
+        "pagePath": "pages/review/index",
+        "text": "复习",
+        "iconPath": "images/tab-review.png",
+        "selectedIconPath": "images/tab-review-on.png"
+      },
+      {
+        "pagePath": "pages/stats/index",
+        "text": "统计",
+        "iconPath": "images/tab-stats.png",
+        "selectedIconPath": "images/tab-stats-on.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}
