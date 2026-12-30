@@ -22,6 +22,8 @@
   var syncAgain = false;
   var cropState = null;   // { dataUrl, imgW, imgH, rect:{x,y,w,h} }（图片自然像素坐标）
   var cropDrag = null;
+  var paintState = null;  // { img, imgW, imgH, size, strokes:[{size, points}], ctx }
+  var paintDrag = false;
 
   // ---------- 存储 ----------
   function loadDB() {
@@ -336,6 +338,7 @@
   }
   function photoEditBar() {
     return '<div class="photo-edit-bar">'
+      + '<button type="button" class="btn ghost xs" data-action="start-paint">✎ 涂抹答案</button>'
       + '<button type="button" class="btn ghost xs" data-action="start-crop">✂ 框选区域</button>'
       + '<button type="button" class="btn ghost xs" data-action="rotate-photo">⟳ 旋转</button>'
       + '<button type="button" class="btn ghost xs" data-action="flip-photo">⇄ 左右翻转</button>'
@@ -465,7 +468,97 @@
       img.src = c.dataUrl;
     } catch (e) { /* 无 Image 环境忽略 */ }
   }
+  function paintAreaHTML() {
+    function szChip(val, label) {
+      return '<button type="button" class="chip sm' + (Number(paintState.size) === val ? ' on' : '')
+        + '" data-action="paint-size" data-val="' + val + '">' + label + '</button>';
+    }
+    return '<div class="paint-wrap">'
+      + '<canvas id="paint-canvas" class="paint-canvas"></canvas>'
+      + '<div class="paint-hint muted small">用手指在图片上涂抹，把学生写的答案用白色盖掉；涂错点「撤销」，可反复涂</div>'
+      + '<div class="chips" id="paint-sizes" style="margin-bottom:8px">' + szChip(0.02, '细笔') + szChip(0.04, '中笔') + szChip(0.07, '粗笔') + '</div>'
+      + '<div class="photo-edit-bar">'
+      + '<button type="button" class="btn ghost sm" data-action="paint-undo">↶ 撤销</button>'
+      + '<button type="button" class="btn ghost sm" data-action="paint-cancel">取消</button>'
+      + '<button type="button" class="btn sm" data-action="paint-apply">✓ 完成涂抹</button>'
+      + '</div></div>';
+  }
+  function redrawPaint() {
+    var ps = paintState;
+    if (!ps || !ps.ctx || !ps.img) return;
+    var ctx = ps.ctx, w = ps.imgW, h = ps.imgH;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(ps.img, 0, 0, w, h);
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#fff';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ps.strokes.forEach(function (st) {
+      ctx.lineWidth = st.size;
+      var pts = st.points;
+      if (!pts.length) return;
+      if (pts.length === 1) {
+        ctx.beginPath();
+        ctx.arc(pts[0][0], pts[0][1], st.size / 2, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    });
+  }
+  function mountPaintCanvas() {
+    var cv = document.getElementById('paint-canvas');
+    if (!cv || !paintState) return;
+    cv.width = paintState.imgW;
+    cv.height = paintState.imgH;
+    paintState.ctx = cv.getContext('2d');
+    redrawPaint();
+  }
+  function startPaint() {
+    if (!form) return;
+    var doIt = function (dataUrl) {
+      if (!dataUrl) { toast('先添加照片'); return; }
+      try {
+        var img = new Image();
+        img.onload = function () {
+          paintState = {
+            img: img, imgW: img.naturalWidth || img.width, imgH: img.naturalHeight || img.height,
+            size: 0.04, strokes: [], ctx: null
+          };
+          refreshPhotoArea();
+        };
+        img.onerror = function () { toast('图片读取失败'); };
+        img.src = dataUrl;
+      } catch (e) { /* 无 Image 环境忽略 */ }
+    };
+    if (form.imageData) doIt(form.imageData);
+    else if (form.image_id) getImage(form.image_id).then(doIt).catch(function () { toast('图片读取失败'); });
+    else toast('先添加照片');
+  }
+  function cancelPaint() {
+    paintState = null;
+    paintDrag = false;
+    refreshPhotoArea();
+  }
+  function applyPaint() {
+    var ps = paintState;
+    if (!ps) return;
+    if (!ps.strokes.length) { paintState = null; paintDrag = false; refreshPhotoArea(); toast('没有涂抹到任何地方'); return; }
+    try {
+      redrawPaint();
+      var out = ps.ctx.canvas.toDataURL('image/jpeg', 0.8);
+      paintState = null;
+      paintDrag = false;
+      if (form) { form.imageData = out; form.replace = false; }
+      refreshPhotoArea();
+      toast('已涂抹，保存后生效');
+    } catch (e) { toast('涂抹保存失败，再试一次'); }
+  }
   function photoAreaHTML() {
+    if (paintState) return paintAreaHTML();
     if (cropState) return cropAreaHTML();
     if (form.imageData) {
       return '<div class="photo-preview"><img src="' + form.imageData + '" alt="题目照片">'
@@ -486,6 +579,7 @@
     if (!el || !form) return;
     el.innerHTML = photoAreaHTML();
     hydrateImages(el);
+    if (paintState) mountPaintCanvas();
   }
   function fieldChips(label, field, options, groupId) {
     return '<div class="field"><label>' + label + '</label><div class="chips" id="' + groupId + '">'
@@ -949,6 +1043,22 @@
       transformCurrentPhoto(a === 'rotate-photo' ? 'rotate' : 'flip');
     } else if (a === 'start-crop') {
       startCrop();
+    } else if (a === 'start-paint') {
+      startPaint();
+    } else if (a === 'paint-apply') {
+      applyPaint();
+    } else if (a === 'paint-cancel') {
+      cancelPaint();
+    } else if (a === 'paint-undo') {
+      if (paintState && paintState.strokes.length) { paintState.strokes.pop(); redrawPaint(); }
+    } else if (a === 'paint-size') {
+      if (!paintState) return;
+      paintState.size = Number(el.getAttribute('data-val')) || 0.04;
+      var psGroup = document.getElementById('paint-sizes');
+      if (psGroup) {
+        var pcs = psGroup.querySelectorAll('.chip');
+        for (var pi = 0; pi < pcs.length; pi++) pcs[pi].classList.toggle('on', Number(pcs[pi].getAttribute('data-val')) === Number(paintState.size));
+      }
     } else if (a === 'apply-crop') {
       applyCrop();
     } else if (a === 'cancel-crop') {
@@ -1148,6 +1258,68 @@
   document.addEventListener('pointerup', endCropDrag);
   document.addEventListener('pointercancel', endCropDrag);
 
+  // ---------- 涂抹答案：在画布上用白色笔刷盖掉手写答案 ----------
+  function paintPos(e, cv) {
+    var r = cv.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    var x = (e.clientX - r.left) / r.width * cv.width;
+    var y = (e.clientY - r.top) / r.height * cv.height;
+    if (x < 0) x = 0; if (x > cv.width) x = cv.width;
+    if (y < 0) y = 0; if (y > cv.height) y = cv.height;
+    return [x, y];
+  }
+  function paintStrokeStyle(ctx, st) {
+    ctx.strokeStyle = '#fff';
+    ctx.fillStyle = '#fff';
+    ctx.lineWidth = st.size;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (!paintState) return;
+    var t = e.target;
+    if (!t || t.id !== 'paint-canvas') return;
+    var cv = t;
+    var pos = paintPos(e, cv);
+    if (!pos) return;
+    var st = { size: Math.max(4, paintState.imgW * paintState.size), points: [pos] };
+    paintState.strokes.push(st);
+    paintDrag = true;
+    if (e.preventDefault) e.preventDefault();
+    try { if (cv.setPointerCapture && e.pointerId != null) cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    redrawPaint();
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!paintState || !paintDrag) return;
+    var cv = document.getElementById('paint-canvas');
+    if (!cv) return;
+    var pos = paintPos(e, cv);
+    if (!pos) return;
+    var st = paintState.strokes[paintState.strokes.length - 1];
+    if (!st) return;
+    st.points.push(pos);
+    var ctx = paintState.ctx;
+    if (ctx) {
+      var n = st.points.length;
+      paintStrokeStyle(ctx, st);
+      if (n === 2) {
+        ctx.beginPath();
+        ctx.moveTo(st.points[0][0], st.points[0][1]);
+        ctx.lineTo(st.points[1][0], st.points[1][1]);
+        ctx.stroke();
+      } else if (n > 2) {
+        ctx.beginPath();
+        ctx.moveTo(st.points[n - 2][0], st.points[n - 2][1]);
+        ctx.lineTo(pos[0], pos[1]);
+        ctx.stroke();
+      }
+    }
+    if (e.preventDefault) e.preventDefault();
+  });
+  function endPaintDrag() { paintDrag = false; }
+  document.addEventListener('pointerup', endPaintDrag);
+  document.addEventListener('pointercancel', endPaintDrag);
+
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target && e.target.id === 'new-reason') {
       e.preventDefault();
@@ -1172,6 +1344,8 @@
   window.addEventListener('hashchange', function () {
     cropState = null;
     cropDrag = null;
+    paintState = null;
+    paintDrag = false;
     window.scrollTo(0, 0);
     closeSheet();
     render();
