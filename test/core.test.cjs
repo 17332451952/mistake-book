@@ -122,4 +122,17 @@ t('图片等比缩放', () => {
   assert.deepStrictEqual(MB.fitSize(800, 600, 1200), { w: 800, h: 600 });
 });
 
+t('录入字段顺序归一化', () => {
+  assert.strictEqual(MB.FORM_FIELDS.length, 8);
+  assert.deepStrictEqual(MB.normalizeFormOrder(null), MB.FORM_FIELDS.slice());
+  const o = MB.normalizeFormOrder(['error_reason', 'image', 'error_reason', 'bogus']);
+  assert.strictEqual(o.length, 8);
+  assert.strictEqual(o[0], 'error_reason');
+  assert.strictEqual(o[1], 'image');
+  assert.ok(o.indexOf('note') >= 0);
+  const rev = MB.FORM_FIELDS.slice().reverse();
+  assert.deepStrictEqual(MB.normalizeFormOrder(rev), rev);
+  assert.ok(MB.FORM_LABELS.error_reason === '错因' && MB.FORM_LABELS.image === '题目照片');
+});
+
 console.log('\n全部通过：' + n + ' 项');
