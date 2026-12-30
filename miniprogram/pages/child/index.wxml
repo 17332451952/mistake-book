@@ -1,0 +1,19 @@
+<view class="page">
+  <view class="card">
+    <view class="field">
+      <view class="field-label">孩子姓名</view>
+      <input class="input" placeholder="例如：乐乐" value="{{name}}" bindinput="onName" maxlength="20"></input>
+    </view>
+    <view class="field">
+      <view class="field-label">年级</view>
+      <picker mode="selector" range="{{grades}}" value="{{gradeIndex}}" bindchange="onGrade">
+        <view class="input row row-between">
+          <text>{{grade}}</text>
+          <text class="muted">▾</text>
+        </view>
+      </picker>
+    </view>
+    <button class="btn block" bindtap="save">保存</button>
+  </view>
+  <view class="muted small" style="padding:0 8rpx">不采集学校、身份证等任何信息。所有数据只保存在这台手机的微信里，不会上传。</view>
+</view>
