@@ -64,6 +64,19 @@ function ok(cond, msg) { assert.ok(cond, msg); n++; console.log('ok - ' + msg); 
   
   ok(html().includes('今天复习完成') && html().includes('录入新错题'), '空库首页渲染');
 
+  // 录入字段顺序：默认为 8 项；可自定义（如错因排第一），按顺序渲染
+  ok(Array.isArray(db.formOrder) && db.formOrder.length === 8 && db.formOrder[0] === 'image', '默认录入字段顺序');
+  db.formOrder = global.MB.normalizeFormOrder(['error_reason', 'subject', 'question_text', 'correct_answer', 'child_answer', 'knowledge_point', 'image', 'note']);
+  global.location.hash = '#/add';
+  App.render();
+  var posReason = html().indexOf('data-field-block="error_reason"');
+  var posImage = html().indexOf('data-field-block="image"');
+  ok(posReason >= 0 && posReason < posImage, '错因字段排在图片之前（按自定义顺序渲染）');
+  ok((html().match(/class="form-block"/g) || []).length === 8, '8 个字段块都可拖动');
+  ok((html().match(/drag-handle/g) || []).length >= 8, '每个字段块有拖拽把手');
+  global.location.hash = '#/';
+  App.render();
+
   // 录入页
   global.location.hash = '#/add';
   App.render();
