@@ -1,5 +1,5 @@
 /* 错题本 Service Worker：离线可用（App Shell 缓存优先，缺的按需缓存） */
-var CACHE = 'mbook-v8';
+var CACHE = 'mbook-v9';
 var ASSETS = [
   './',
   './index.html',
