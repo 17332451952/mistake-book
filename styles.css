@@ -309,3 +309,6 @@ img { max-width: 100%; display: block; }
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .drag-handle:active { background: #efebe1; color: var(--primary); }
+
+/* 照片旋转/翻转按钮条 */
+.photo-edit-bar { display: flex; gap: 8px; margin-top: 8px; }
