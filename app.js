@@ -16,6 +16,10 @@
   var form = null;
   var reviewObj = null;
   var lastRouteKey = '';
+  var syncStatus = { state: 'idle', at: '' };
+  var syncTimer = null;
+  var syncing = false;
+  var syncAgain = false;
 
   // ---------- 存储 ----------
   function loadDB() {
@@ -28,10 +32,11 @@
         d.reviews = d.reviews || [];
         d.knowledge_points = d.knowledge_points || [];
         d.reasons = Array.isArray(d.reasons) ? d.reasons : MB.REASONS.slice();
+        d.formOrder = MB.normalizeFormOrder(d.formOrder);
         return d;
       }
     } catch (e) { /* 损坏就从空开始 */ }
-    return { child: { id: 'child_1', name: '', grade: '一年级' }, mistakes: [], reviews: [], knowledge_points: [], reasons: MB.REASONS.slice() };
+    return { child: { id: 'child_1', name: '', grade: '一年级' }, mistakes: [], reviews: [], knowledge_points: [], reasons: MB.REASONS.slice(), formOrder: MB.FORM_FIELDS.slice() };
   }
   function saveDB() {
     try {
@@ -39,6 +44,49 @@
     } catch (e) {
       toast('保存失败：手机存储空间不足');
     }
+    scheduleSync();
+  }
+
+  // ---------- 实时同步到 Obsidian（走本地 serve.cjs 的 POST /api/sync） ----------
+  function scheduleSync() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(doSync, 600);
+  }
+  function doSync() {
+    if (syncing) { syncAgain = true; return; }
+    syncing = true;
+    var snap = JSON.parse(JSON.stringify(db));
+    // 只同步文字记录（不同步图片原件；项目原件在云端/本地）
+    fetch('api/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ db: snap })
+    }).then(function (res) {
+      if (res.status === 404) { setSyncStatus('none', ''); return; }
+      return res.json().then(function (j) {
+        if (j && j.ok) setSyncStatus('ok', j.at || '');
+        else setSyncStatus('fail', '');
+      });
+    }).catch(function () {
+      setSyncStatus('fail', '');
+    }).then(function () {
+      syncing = false;
+      if (syncAgain) { syncAgain = false; doSync(); }
+    });
+  }
+  function setSyncStatus(state, at) {
+    if (syncStatus.state === state && syncStatus.at === (at || '')) return;
+    syncStatus.state = state;
+    syncStatus.at = at || '';
+    if (lastRouteKey === 'home' && parseRoute().name === 'home') render();
+  }
+  function syncStatusText() {
+    if (!/^https?:$/.test(location.protocol)) return '本地文件模式，不会同步到 OB（用 http://127.0.0.1:8899 打开可自动同步）';
+    if (syncStatus.state === 'idle') return 'Obsidian 同步：连接中…';
+    if (syncStatus.state === 'ok') return '已同步到 Obsidian（' + syncStatus.at + '）';
+    if (syncStatus.state === 'none') return '';
+    return 'Obsidian 同步：本地服务未连接';
   }
 
   var idbPromise = null;
@@ -264,6 +312,8 @@
       }).slice(0, 3);
       h += '<div class="section-title">最近录入</div>' + recent.map(itemHTML).join('');
     }
+    var syncTxt = syncStatusText();
+    if (syncTxt) h += '<div class="muted small" style="text-align:center;margin:12px 6px 0">' + esc(syncTxt) + '</div>';
     return h;
   }
 
@@ -307,32 +357,43 @@
           + field + '" data-val="' + esc(o) + '" data-group="' + groupId + '">' + esc(o) + '</button>';
       }).join('') + '</div></div>';
   }
+  function formBlockHTML(fid) {
+    var label = MB.FORM_LABELS[fid] || fid;
+    var head = '<div class="block-head"><span class="block-label">' + esc(label) + '</span>'
+      + '<span class="drag-handle" role="button" aria-label="拖动调整顺序" title="按住拖动调整顺序">⋮⋮</span></div>';
+    var inner = '';
+    if (fid === 'image') {
+      inner = '<div id="photo-area">' + photoAreaHTML() + '</div>';
+    } else if (fid === 'subject') {
+      inner = '<div class="chips" id="subject-chips">' + MB.SUBJECTS.map(function (s) {
+        return '<button type="button" class="chip' + (form.subject === s ? ' on' : '') + '" data-action="set-field" data-field="subject" data-val="' + esc(s) + '" data-group="subject-chips">' + esc(s) + '</button>';
+      }).join('') + '</div>';
+    } else if (fid === 'question_text') {
+      inner = '<textarea name="question_text" placeholder="例如：3 + 5 = ?">' + esc(form.question_text) + '</textarea>';
+    } else if (fid === 'correct_answer') {
+      inner = '<textarea name="correct_answer" placeholder="正确答案" style="min-height:62px">' + esc(form.correct_answer) + '</textarea>';
+    } else if (fid === 'child_answer') {
+      inner = '<textarea name="child_answer" placeholder="当时写错/答错的答案" style="min-height:62px">' + esc(form.child_answer) + '</textarea>';
+    } else if (fid === 'knowledge_point') {
+      inner = '<input type="text" name="knowledge_point" list="kp-list" placeholder="例如：20以内进位加法" value="' + esc(form.knowledge_point) + '">'
+        + '<datalist id="kp-list">' + db.knowledge_points.map(function (k) { return '<option value="' + esc(k.name) + '"></option>'; }).join('') + '</datalist>';
+    } else if (fid === 'error_reason') {
+      inner = '<div class="chips" id="reason-chips">' + db.reasons.map(function (o) {
+        return '<button type="button" class="chip' + (form.error_reason === o ? ' on' : '') + '" data-action="set-field" data-field="error_reason" data-val="' + esc(o) + '" data-group="reason-chips">' + esc(o) + '</button>';
+      }).join('') + '</div>'
+        + '<div style="margin-top:8px"><button type="button" class="btn ghost xs" data-action="manage-reasons">＋ 管理错因</button></div>';
+    } else if (fid === 'note') {
+      inner = '<input type="text" name="note" placeholder="比如：老师说每天练 5 分钟口算" value="' + esc(form.note) + '">';
+    }
+    return '<div class="form-block" data-field-block="' + fid + '">' + head
+      + '<div class="field" style="margin-bottom:0">' + inner + '</div></div>';
+  }
   function viewAdd() {
     var isEdit = !!form.id;
+    var order = MB.normalizeFormOrder(db.formOrder);
     var h = '<div id="add-form">';
-    h += '<div class="card"><div class="field" style="margin-bottom:0"><label>题目照片 <span class="muted small">（拍完自动压缩，只存这台手机）</span></label>'
-      + '<div id="photo-area">' + photoAreaHTML() + '</div></div></div>';
-    h += '<div class="card">';
-    h += fieldChips('学科', 'subject', MB.SUBJECTS, 'subject-chips');
-    h += '<div class="field"><label>题目文字 <span class="muted small">（只放图片也可以不填）</span></label>'
-      + '<textarea name="question_text" placeholder="例如：3 + 5 = ?">' + esc(form.question_text) + '</textarea></div>';
-    h += '<div class="field"><label>正确答案</label>'
-      + '<textarea name="correct_answer" placeholder="正确答案" style="min-height:62px">' + esc(form.correct_answer) + '</textarea></div>';
-    h += '<div class="field" style="margin-bottom:0"><label>孩子的答案</label>'
-      + '<textarea name="child_answer" placeholder="当时写错/答错的答案" style="min-height:62px">' + esc(form.child_answer) + '</textarea></div>';
-    h += '</div>';
-    h += '<div class="card">';
-    h += '<div class="field"><label>知识点</label>'
-      + '<input type="text" name="knowledge_point" list="kp-list" placeholder="例如：20以内进位加法" value="' + esc(form.knowledge_point) + '">'
-      + '<datalist id="kp-list">' + db.knowledge_points.map(function (k) { return '<option value="' + esc(k.name) + '"></option>'; }).join('') + '</datalist></div>';
-    h += '<div class="field"><label>错因</label><div class="chips" id="reason-chips">'
-      + db.reasons.map(function (o) {
-        return '<button type="button" class="chip' + (form.error_reason === o ? ' on' : '') + '" data-action="set-field" data-field="error_reason" data-val="' + esc(o) + '" data-group="reason-chips">' + esc(o) + '</button>';
-      }).join('')
-      + '</div><div style="margin-top:8px"><button type="button" class="btn ghost xs" data-action="manage-reasons">＋ 管理错因</button></div></div>';
-    h += '<div class="field" style="margin-bottom:0"><label>备注 <span class="muted small">（可不填）</span></label>'
-      + '<input type="text" name="note" placeholder="比如：老师说每天练 5 分钟口算" value="' + esc(form.note) + '"></div>';
-    h += '</div>';
+    h += '<div class="form-hint muted small">按住每项右上角的 ⋮⋮ 拖动，可以调整录入顺序（比如把「错因」拖到最前）；顺序会自动记住。</div>';
+    order.forEach(function (fid) { h += formBlockHTML(fid); });
     if (isEdit) {
       h += '<button type="button" class="btn block" data-action="save-mistake" data-continue="0">保存修改</button>';
     } else {
@@ -827,6 +888,66 @@
     }
   });
 
+  // ---------- 录入页：拖动字段把手调整顺序 ----------
+  var dragState = null;
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target;
+    var handle = (t && t.closest) ? t.closest('.drag-handle') : null;
+    if (!handle) return;
+    var block = handle.closest('.form-block');
+    if (!block) return;
+    dragState = { block: block };
+    block.classList.add('dragging');
+    if (e.preventDefault) e.preventDefault();
+    try { if (handle.setPointerCapture && e.pointerId != null) handle.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!dragState || !dragState.block) return;
+    if (e.preventDefault) e.preventDefault();
+    var b = dragState.block;
+    var root = document.getElementById('add-form');
+    if (!root) return;
+    var all = root.querySelectorAll('.form-block');
+    var blocks = [];
+    for (var i = 0; i < all.length; i++) blocks.push(all[i]);
+    var y = e.clientY;
+    var before = null;
+    for (var j = 0; j < blocks.length; j++) {
+      var el = blocks[j];
+      if (el === b) continue;
+      var r = el.getBoundingClientRect();
+      if (y < r.top + r.height / 2) { before = el; break; }
+    }
+    if (before) {
+      if (b.nextSibling !== before) root.insertBefore(b, before);
+    } else {
+      var last = blocks[blocks.length - 1];
+      if (b !== last) root.insertBefore(b, last.nextSibling);
+    }
+  });
+  function endFormDrag() {
+    if (!dragState || !dragState.block) return;
+    dragState.block.classList.remove('dragging');
+    dragState = null;
+    var root = document.getElementById('add-form');
+    if (!root || !form) return;
+    var all = root.querySelectorAll('.form-block');
+    var ids = [];
+    for (var i = 0; i < all.length; i++) {
+      var id = all[i].getAttribute('data-field-block');
+      if (id) ids.push(id);
+    }
+    if (!ids.length) return;
+    var next = MB.normalizeFormOrder(ids);
+    var prev = MB.normalizeFormOrder(db.formOrder);
+    if (next.join(',') === prev.join(',')) return;
+    db.formOrder = next;
+    saveDB();
+    toast('录入顺序已保存');
+  }
+  document.addEventListener('pointerup', endFormDrag);
+  document.addEventListener('pointercancel', endFormDrag);
+
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target && e.target.id === 'new-reason') {
       e.preventDefault();
@@ -871,4 +992,5 @@
     // 保持空 hash 也当作首页
   }
   render();
+  scheduleSync();
 })();
