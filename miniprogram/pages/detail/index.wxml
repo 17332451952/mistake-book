@@ -1,0 +1,58 @@
+<view class="page" wx:if="{{m}}">
+  <view wx:if="{{m.image}}" class="detail-img">
+    <image src="{{m.image}}" mode="widthFix" bindtap="previewImage"></image>
+  </view>
+
+  <view class="qa-list">
+    <view wx:if="{{m.question_text}}" class="qa">
+      <view class="qa-k">题目</view>
+      <view class="qa-v pre">{{m.question_text}}</view>
+    </view>
+    <view class="qa qa-good">
+      <view class="qa-k">正确答案</view>
+      <view class="qa-v pre">{{m.correct_answer || '（未填）'}}</view>
+    </view>
+    <view class="qa qa-bad">
+      <view class="qa-k">孩子的答案</view>
+      <view class="qa-v pre">{{m.child_answer || '（未填）'}}</view>
+    </view>
+  </view>
+
+  <view class="card card-tight">
+    <view class="item-meta" style="margin-bottom:12rpx">
+      <text class="tag tag-subject">{{m.subject}}</text>
+      <text class="tag tag-{{m.status}}">{{m.statusText}}</text>
+      <text wx:if="{{m.error_reason}}" class="tag tag-plain">错因：{{m.error_reason}}</text>
+      <text wx:if="{{m.knowledge_point}}" class="tag tag-plain">{{m.knowledge_point}}</text>
+    </view>
+    <view class="small muted">{{m.dueText}} · 已复习 {{m.reviewCount}} 次 · 连续答对 {{m.streak}} 次</view>
+    <view wx:if="{{m.note}}" class="small mt">备注：{{m.note}}</view>
+  </view>
+
+  <view class="btn-row mb">
+    <button class="btn green" bindtap="tapYes">做对了 ✓</button>
+    <button class="btn red" bindtap="tapNo">做错了 ✗</button>
+  </view>
+  <view class="btn-row" style="margin-bottom:26rpx">
+    <button class="btn ghost sm" bindtap="toggleMastered">{{m.status === 'mastered' ? '重新加入复习' : '标记已掌握'}}</button>
+    <button class="btn ghost sm" bindtap="edit">编辑</button>
+    <button class="btn ghost sm" bindtap="remove">删除</button>
+  </view>
+
+  <view class="card">
+    <view class="card-title">复习记录</view>
+    <view wx:if="{{reviews.length === 0}}" class="muted small">还没有复习记录</view>
+    <view wx:else class="timeline">
+      <view wx:for="{{reviews}}" wx:key="index" class="tl-item">
+        <view class="tl-dot {{item.ok ? 'ok' : 'no'}}"></view>
+        <view>{{item.ok ? '做对了 ✓' : '做错了 ✗'}}{{item.note ? ' · ' + item.note : ''}}</view>
+        <view class="tl-date">{{item.date}}</view>
+      </view>
+    </view>
+  </view>
+</view>
+
+<view wx:else class="empty">
+  <view class="empty-ico">🔍</view>
+  <view>找不到这道错题</view>
+</view>
