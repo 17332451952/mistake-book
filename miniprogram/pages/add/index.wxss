@@ -1,0 +1,14 @@
+.photo-box { position: relative; border-radius: 24rpx; overflow: hidden; background: #1f2430; }
+.photo { width: 100%; height: 520rpx; display: block; }
+.photo-rm {
+  position: absolute; top: 16rpx; right: 16rpx; width: 64rpx; height: 64rpx; border-radius: 50%;
+  background: rgba(0, 0, 0, .55); color: #fff; font-size: 36rpx;
+  display: flex; align-items: center; justify-content: center;
+}
+.photo-picker { display: flex; gap: 16rpx; }
+.photo-btn {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8rpx;
+  height: 220rpx; border: 2rpx dashed #cfc8b8; border-radius: 24rpx; background: #fbfaf6;
+  color: #6f7684; font-size: 28rpx;
+}
+.photo-ico { font-size: 56rpx; line-height: 1.2; }
