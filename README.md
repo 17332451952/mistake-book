@@ -39,6 +39,21 @@ NODELIB=$(su -c "ls /data/app/*/io.codebuddy.mobile-*/lib/arm64/libnode.so" | he
 - 压缩后的题目照片（JPEG，最长边 1200，约 150~300KB）→ IndexedDB `mbook_images`（不可用时回退 `localStorage["mbook_img_<id>"]`）
 - 换手机/清浏览器数据前，先 `#/print` 导出一份 PDF 或手动备份。
 
+## 实时同步到 Obsidian（OB）
+
+用本地服务打开（`http://127.0.0.1:8899/`）时，每次**录入 / 复习 / 修改 / 删除**后约 0.6 秒，自动把**错题记录文档**写进 Obsidian 库。**只同步文字记录，不同步图片/代码等原件**（项目原件在云端 GitHub 仓库与本地错题本，本地是备选）。
+
+- 目标目录：`/data/media/0/Obsidian Vault/项目/错题本/`
+  - `错题本.md` —— 总览（按学科分组的表格：题目、错因、知识点、状态、下次复习、对/错），每次同步重写
+  - `题目/<日期>-<学科>-<题目>-<id>.md` —— 每题一篇笔记（frontmatter 含 subject/status/error_reason/knowledge_point/due_date 等，`tags: 错题 / 错题/学科 / 错题/状态/…`，含正确答案、孩子答案、完整复习记录；有照片的题只写一句提示，不嵌入图片）
+  - `README.md` —— 目录说明（自动生成）
+  - 同步状态（id→文件名）存在本机 `cb/ob_sync_state_*.json`，**不写进 OB**；图片附件不复制进 OB
+  - 在错题本里**删掉的题**：对应笔记**软删到 `回收站/`**（`YYYYMMDD-HHMMSS_原名`），不会硬删
+- 链路：`app.js` `saveDB()` → `scheduleSync()`（防抖 600ms，只 POST `db` 文本，不发图片）→ `POST http://127.0.0.1:8899/api/sync`（`serve.cjs`）→ `ob_sync.cjs` 生成 markdown → `su -c sh apply.sh` 写进 `/data/media/0`（App 用户直接写不了 FUSE 的 OB 库，走 su，写后 `chown u0_a264:media_rw` + `chmod 660`）
+- 首页底部有状态：`已同步到 Obsidian（HH:MM）` / `本地服务未连接` / `本地文件模式…`
+- 只在 **http(s) 且本地服务在跑** 时生效；`file://` 打开或部署到 GitHub Pages 时自动跳过（无报错）
+- 测试：`test/ob_sync.test.cjs`（写 OB 库里的临时目录 `项目/.__ob_sync_test`，跑完自清理）
+
 ## 复习规则（`core.js` 顶部可改）
 
 ```
@@ -61,10 +76,12 @@ NODELIB=$(su -c "ls /data/app/*/io.codebuddy.mobile-*/lib/arm64/libnode.so" | he
 ├─ manifest.json       # PWA manifest
 ├─ sw.js               # Service Worker（App Shell 缓存优先，离线可用）
 ├─ icons/              # icon.svg + 生成的 icon-192/512.png
-├─ serve.cjs           # 零依赖本地静态服务器
+├─ serve.cjs           # 零依赖本地静态服务器 + POST /api/sync（OB 同步入口）
+├─ ob_sync.cjs         # 把错题本数据写成 Obsidian 笔记（项目/错题本/）
 ├─ tools/gen_icons.cjs # 图标 PNG 生成脚本（纯 Node，含最小 PNG 编码器）
 ├─ test/core.test.cjs  # 核心逻辑单测（10 项）
-├─ test/app.smoke.cjs  # UI 冒烟测试（DOM stub，35 项）
+├─ test/app.smoke.cjs  # UI 冒烟测试（DOM stub，51 项）
+├─ test/ob_sync.test.cjs # OB 同步测试（24 项）
 └─ supabase/schema.sql # 第二阶段云端化 schema（4 张表 + RLS + 私有 Storage bucket）+ 规则注释
 ```
 
