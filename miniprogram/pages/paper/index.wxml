@@ -1,0 +1,80 @@
+<view class="page">
+  <view class="card">
+    <view class="field">
+      <view class="field-label">学科</view>
+      <view class="chips">
+        <view wx:for="{{subjects}}" wx:key="*this" class="chip sm {{subject === item ? 'on' : ''}}" bindtap="pickOpt" data-field="subject" data-v="{{item}}">{{item}}</view>
+      </view>
+    </view>
+    <view class="field">
+      <view class="field-label">范围</view>
+      <view class="chips">
+        <view wx:for="{{statusOptions}}" wx:key="v" class="chip sm {{status === item.v ? 'on' : ''}}" bindtap="pickOpt" data-field="status" data-v="{{item.v}}">{{item.l}}</view>
+      </view>
+    </view>
+    <view class="field">
+      <view class="field-label">时间</view>
+      <view class="chips">
+        <view wx:for="{{sinceOptions}}" wx:key="v" class="chip sm {{sinceDays === item.v ? 'on' : ''}}" bindtap="pickOpt" data-field="sinceDays" data-v="{{item.v}}">{{item.l}}</view>
+      </view>
+    </view>
+    <view class="field">
+      <view class="field-label">题数</view>
+      <view class="chips">
+        <view wx:for="{{limitOptions}}" wx:key="v" class="chip sm {{limit === item.v ? 'on' : ''}}" bindtap="pickOpt" data-field="limit" data-v="{{item.v}}">{{item.l}}</view>
+      </view>
+    </view>
+    <view class="field" style="margin-bottom:22rpx">
+      <view class="field-label">答案</view>
+      <view class="chips">
+        <view class="chip sm {{withAnswer ? 'on' : ''}}" bindtap="toggleWithAnswer">{{withAnswer ? '✓ 附答案页（最后一页）' : '不附答案'}}</view>
+      </view>
+    </view>
+    <button class="btn block" bindtap="generate">{{generated ? '重新生成' : '生成错题卷'}}</button>
+  </view>
+
+  <block wx:if="{{generated}}">
+    <block wx:if="{{items.length > 0}}">
+      <view class="btn-row mb">
+        <button class="btn ghost" bindtap="copyText">复制文字版</button>
+        <button class="btn" bindtap="exportImages" disabled="{{exporting}}">{{exporting ? '导出中…' : '导出图片到相册'}}</button>
+      </view>
+      <view class="muted small" style="margin:0 8rpx 20rpx">导出为 A4 比例图片（1240×1754），保存到相册后可查看、打印。</view>
+
+      <view class="paper">
+        <view class="paper-head">
+          <view class="paper-title">{{childName ? childName + ' 错题卷' : '错题卷'}}</view>
+          <view class="paper-meta">{{meta.date}} · 共 {{meta.count}} 题</view>
+        </view>
+        <view class="paper-line">
+          <text>姓名：{{childName}} ________</text>
+          <text>日期：____ 月 ____ 日</text>
+        </view>
+
+        <view wx:for="{{items}}" wx:key="no" class="paper-q">
+          <view class="paper-no">{{item.no}}. <text class="tag tag-subject">{{item.subject}}</text></view>
+          <image wx:if="{{item.image}}" class="paper-img" src="{{item.image}}" mode="widthFix"></image>
+          <view wx:if="{{item.text}}" class="paper-txt pre">{{item.text}}</view>
+          <view class="paper-blank"></view>
+        </view>
+
+        <block wx:if="{{withAnswer}}">
+          <view class="paper-answer-head">参考答案</view>
+          <view wx:for="{{ansList}}" wx:key="no" class="paper-ans"><text style="font-weight:700">{{item.no}}.</text> {{item.answer}}</view>
+        </block>
+      </view>
+    </block>
+    <view wx:else class="empty">
+      <view class="empty-ico">📄</view>
+      <view>没有符合条件的错题，回去调整条件或先录入错题</view>
+    </view>
+  </block>
+
+  <view wx:else class="empty">
+    <view class="empty-ico">🖨️</view>
+    <view>选好条件后点「生成错题卷」预览</view>
+  </view>
+
+  <!-- 离屏画布：用于导出 A4 图片 -->
+  <canvas type="2d" id="paperCanvas" class="paper-canvas"></canvas>
+</view>
