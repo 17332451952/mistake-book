@@ -104,6 +104,9 @@ function ok(cond, msg) { assert.ok(cond, msg); n++; console.log('ok - ' + msg); 
   form = App._form();
   input('question_text', '看图说话');
   form.imageData = 'data:image/jpeg;base64,AAAA';
+  App.render();
+  ok(html().includes('data-action="rotate-photo"') && html().includes('data-action="flip-photo"'), '照片预览有旋转/翻转按钮');
+  click({ 'data-action': 'flip-photo' }); // 测试环境无 Image/canvas：会走 catch 弹 toast，不应抛错
   click({ 'data-action': 'save-mistake', 'data-continue': '1' });
   await tick();
   ok(db.mistakes.length === 2 && !!db.mistakes[1].image_id, '带图错题保存并生成 image_id');
