@@ -79,6 +79,42 @@
       if (syncAgain) { syncAgain = false; doSync(); }
     });
   }
+  // ---------- 收件箱：圈题工具（POST /api/inbox）上传的题目，自动导入错题本 ----------
+  var inboxBusy = false;
+  function pollInbox() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    if (inboxBusy) return;
+    inboxBusy = true;
+    fetch('api/inbox').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var items = (j && j.items) || [];
+      if (!items.length) return null;
+      var p = Promise.resolve(), n = 0;
+      items.forEach(function (it) {
+        p = p.then(function () {
+          var imageId = it.image ? MB.uid('img') : null;
+          var save = imageId ? putImage(imageId, it.image) : Promise.resolve();
+          return save.then(function () {
+            var kp = (it.knowledge_point || '').trim();
+            if (kp && !db.knowledge_points.some(function (k) { return k.name === kp; })) {
+              db.knowledge_points.push({ id: MB.uid('kp'), subject: it.subject || '其他', name: kp, grade: db.child.grade });
+            }
+            db.mistakes.push(MB.createMistake({
+              child_id: db.child.id, subject: it.subject || '其他', image_id: imageId,
+              question_text: it.question_text || '', correct_answer: it.correct_answer || '',
+              child_answer: it.child_answer || '', knowledge_point: kp,
+              error_reason: it.error_reason || '', note: it.note || ''
+            }, MB.todayStr()));
+            n++;
+            return fetch('api/inbox/ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.id }) }).catch(function () {});
+          });
+        });
+      });
+      return p.then(function () {
+        if (n) { saveDB(); toast('已导入 ' + n + ' 道新题目'); render(); }
+      });
+    }).catch(function () {}).then(function () { inboxBusy = false; });
+  }
+
   function setSyncStatus(state, at) {
     if (syncStatus.state === state && syncStatus.at === (at || '')) return;
     syncStatus.state = state;
@@ -1369,4 +1405,6 @@
   }
   render();
   scheduleSync();
+  pollInbox();
+  if (/^https?:$/.test(location.protocol)) setInterval(pollInbox, 4000);
 })();
