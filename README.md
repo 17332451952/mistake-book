@@ -39,6 +39,13 @@ NODELIB=$(su -c "ls /data/app/*/io.codebuddy.mobile-*/lib/arm64/libnode.so" | he
 - 压缩后的题目照片（JPEG，最长边 1200，约 150~300KB）→ IndexedDB `mbook_images`（不可用时回退 `localStorage["mbook_img_<id>"]`）
 - 换手机/清浏览器数据前，先 `#/print` 导出一份 PDF 或手动备份。
 
+## 圈题收件箱（`/api/inbox`，给 quanti skill 用）
+
+- `POST /api/inbox`：JSON `{subject, question_text, correct_answer, knowledge_point, error_reason, note, image(dataURL), source}`，存到 `错题本/inbox/<id>.json`，返回 `{ok, id}`
+- `GET /api/inbox`：待导入列表 `{ok, items:[...]}`；`POST /api/inbox/ack` `{id}`：导入后删除
+- `app.js` 用 `http://127.0.0.1:8899/` 打开时每 4 秒轮询 `/api/inbox`，有新题自动加入错题本（图片写入 IndexedDB）并 toast「已导入 N 道新题目」
+- 圈题工具（skill `quanti`）：`cb/quanti/quanti.cjs`，在无答案整页图上画红框 + 裁剪题图，并上传到本收件箱；用法见该 skill 的 SKILL.md
+
 ## 实时同步到 Obsidian（OB）
 
 用本地服务打开（`http://127.0.0.1:8899/`）时，每次**录入 / 复习 / 修改 / 删除**后约 0.6 秒，自动把**错题记录文档**写进 Obsidian 库。**只同步文字记录，不同步图片/代码等原件**（项目原件在云端 GitHub 仓库与本地错题本，本地是备选）。
