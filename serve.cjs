@@ -19,9 +19,75 @@ const MIME = {
 const obSync = require('./ob_sync.cjs');
 let lastSync = null;
 const JSON_HEAD = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+const INBOX_DIR = path.join(ROOT, 'inbox');
+
+function readBody(req, limit, cb) {
+  var chunks = [], size = 0, tooBig = false;
+  req.on('data', function (c) {
+    size += c.length;
+    if (size > limit) { tooBig = true; req.destroy(); return; }
+    chunks.push(c);
+  });
+  req.on('end', function () {
+    if (tooBig) return cb('too big', null);
+    try { cb(null, JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+    catch (e) { cb('bad json', null); }
+  });
+}
+function listInbox() {
+  var out = [];
+  try {
+    fs.mkdirSync(INBOX_DIR, { recursive: true });
+    fs.readdirSync(INBOX_DIR).forEach(function (f) {
+      if (!/\.json$/.test(f)) return;
+      try {
+        var j = JSON.parse(fs.readFileSync(path.join(INBOX_DIR, f), 'utf8'));
+        if (j && j.id) out.push(j);
+      } catch (e) { /* 忽略坏文件 */ }
+    });
+  } catch (e) { /* 目录不可用 */ }
+  out.sort(function (a, b) { return (a.at || '') < (b.at || '') ? -1 : 1; });
+  return out;
+}
 
 http.createServer(function (req, res) {
   var p = decodeURIComponent((req.url || '/').split('?')[0]);
+
+  // POST /api/inbox { subject, question_text, ..., image } → 收件箱（圈题工具上传，错题本打开时自动导入）
+  if (req.method === 'POST' && p === '/api/inbox') {
+    readBody(req, 40 * 1024 * 1024, function (err, payload) {
+      if (err) { res.writeHead(err === 'too big' ? 413 : 400, JSON_HEAD); res.end(JSON.stringify({ ok: false, error: err })); return; }
+      var id = 'q_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      var item = Object.assign({}, payload || {}, { id: id, at: new Date().toISOString() });
+      try {
+        fs.mkdirSync(INBOX_DIR, { recursive: true });
+        fs.writeFileSync(path.join(INBOX_DIR, id + '.json'), JSON.stringify(item));
+        res.writeHead(200, JSON_HEAD);
+        res.end(JSON.stringify({ ok: true, id: id }));
+        console.log('[' + new Date().toISOString() + '] inbox +1: ' + id + ' ' + (item.subject || '') + ' ' + String(item.question_text || '').slice(0, 30));
+      } catch (e) {
+        res.writeHead(500, JSON_HEAD);
+        res.end(JSON.stringify({ ok: false, error: String((e && e.message) || e) }));
+      }
+    });
+    return;
+  }
+  if (req.method === 'GET' && p === '/api/inbox') {
+    res.writeHead(200, JSON_HEAD);
+    res.end(JSON.stringify({ ok: true, items: listInbox() }));
+    return;
+  }
+  if (req.method === 'POST' && p === '/api/inbox/ack') {
+    readBody(req, 1024 * 1024, function (err, payload) {
+      if (err) { res.writeHead(400, JSON_HEAD); res.end(JSON.stringify({ ok: false, error: err })); return; }
+      var id = String((payload && payload.id) || '');
+      if (!/^[A-Za-z0-9_]+$/.test(id)) { res.writeHead(400, JSON_HEAD); res.end(JSON.stringify({ ok: false, error: 'bad id' })); return; }
+      try { fs.unlinkSync(path.join(INBOX_DIR, id + '.json')); } catch (e) { /* 已不存在 */ }
+      res.writeHead(200, JSON_HEAD);
+      res.end(JSON.stringify({ ok: true }));
+    });
+    return;
+  }
 
   // POST /api/sync { db, images } → 实时写入 Obsidian 库（项目/错题本/）
   if (req.method === 'POST' && p === '/api/sync') {
