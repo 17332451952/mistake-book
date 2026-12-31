@@ -1,5 +1,5 @@
 /* 错题本 Service Worker：离线可用（App Shell 缓存优先，缺的按需缓存） */
-var CACHE = 'mbook-v9';
+var CACHE = 'mbook-v10';
 var ASSETS = [
   './',
   './index.html',
@@ -31,6 +31,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf('/api/') >= 0) return; // 接口请求不走缓存（inbox 轮询 / sync 状态要实时）
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
       if (hit) return hit;
