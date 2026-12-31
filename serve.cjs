@@ -51,6 +51,11 @@ function listInbox() {
 }
 
 http.createServer(function (req, res) {
+  // 允许跨源（试卷浏览页面在 8901/8910，向本服务 8899 上传圈题）
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
   var p = decodeURIComponent((req.url || '/').split('?')[0]);
 
   // POST /api/inbox { subject, question_text, ..., image } → 收件箱（圈题工具上传，错题本打开时自动导入）
