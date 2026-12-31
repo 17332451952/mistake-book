@@ -53,7 +53,7 @@ function listFiles(dir, rel) {
   rel = rel || '';
   let out = [];
   for (const name of fs.readdirSync(dir).sort()) {
-    if (name === '.git' || name === '.DS_Store' || name === 'node_modules') continue;
+    if (name === '.git' || name === '.DS_Store' || name === 'node_modules' || name === 'inbox') continue; // inbox 是本机收件箱（含题图），不能传到公开仓库
     const p = path.join(dir, name);
     const r = rel ? rel + '/' + name : name;
     if (fs.statSync(p).isDirectory()) out = out.concat(listFiles(p, r));
